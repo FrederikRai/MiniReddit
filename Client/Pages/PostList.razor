@@ -1,0 +1,88 @@
+﻿@using Shared.Models
+@inject Client.Data.ApiService Api
+
+<h3>MiniReddit</h3>
+
+@if (threads == null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <table>
+        <tr>
+            <th>Title</th>
+            <th>Author</th>
+            <th>Votes</th>
+            <th>Comments</th>
+        </tr>
+        @foreach (var t in threads)
+        {
+            <tr>
+                <td><a href="/post/@t.Id">@t.Title</a></td>
+                <td>@t.UserName</td>
+                <td>@t.Votes</td>
+                <td>@(t.Messages?.Count ?? 0)</td>
+                <td>@t.Created.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+            </tr>
+        }
+    </table>
+}
+
+<h4>Opret ny tråd</h4>
+<div>
+    <label>Titel:</label><br />
+    <input @bind="newTitle" /><br /><br />
+
+    <label>Forfatter:</label><br />
+    <input @bind="newAuthor" /><br /><br />
+
+    <label>Tekstindhold (valgfrit):</label><br />
+    <textarea @bind="newText"></textarea><br /><br />
+
+    <label>URL (valgfrit):</label><br />
+    <input @bind="newUrl" /><br /><br />
+
+    <button @onclick="CreateThread">Opret tråd</button>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <p>@message</p>
+    }
+</div>
+
+@code {
+    private List<ThreadPost>? threads;
+
+    private string newTitle = "";
+    private string newAuthor = "";
+    private string newText = "";
+    private string newUrl = "";
+    private string message = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        threads = await Api.GetThreads();
+    }
+
+    private async Task CreateThread()
+    {
+        if (string.IsNullOrWhiteSpace(newTitle) || string.IsNullOrWhiteSpace(newAuthor))
+        {
+            message = "Titel og forfatter skal udfyldes.";
+            return;
+        }
+
+        await Api.AddThread(newTitle,
+                            string.IsNullOrWhiteSpace(newUrl) ? null : newUrl,
+                            string.IsNullOrWhiteSpace(newText) ? null : newText,
+                            newAuthor);
+
+        // Opdater listen med nye tråde
+        threads = await Api.GetThreads();
+
+        // Ryd felter
+        newTitle = newAuthor = newText = newUrl = "";
+        message = "Tråd oprettet!";
+    }
+}

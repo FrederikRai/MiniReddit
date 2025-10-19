@@ -1,0 +1,95 @@
+﻿@page "/post/{id:int}"
+@using Shared.Models
+@inject Client.Data.ApiService Api
+
+<PageTitle>MiniReddit - Post</PageTitle>
+
+@if (post == null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <h3>@post.Title</h3>
+    @if (!string.IsNullOrEmpty(post.Url))
+    {
+        <p><a href="@post.Url" target="_blank">@post.Url</a></p>
+    }
+    else
+    {
+        <p>@post.TextContent</p>
+    }
+
+    <p><strong>User:</strong> @post.UserName</p>    <p>
+        <strong>Votes:</strong> @post.Votes
+        <button @onclick="() => VoteThread(true)">⬆️</button>
+        <button @onclick="() => VoteThread(false)">⬇️</button>
+    </p>
+
+
+    <h4>Comments</h4>
+    <table>
+        <tr>
+            <th>User</th>
+            <th>Comment</th>
+            <th>Votes</th>
+            <th>Date</th>
+            <th>Like</th>
+        </tr>
+        @foreach (var m in post.Messages)
+        {
+            <tr>
+                <td>@m.Author</td>
+                <td>@m.Text</td>
+                <td>@m.Votes</td>
+                <td>@m.Created.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                <td>
+                <button @onclick="() => VoteMessage(m.Id, true)">⬆️</button>
+                <button @onclick="() => VoteMessage(m.Id, false)">⬇️</button>
+            </td>
+
+            </tr>
+        }
+    </table>
+
+    <h5>Add Comment</h5>
+    <input placeholder="Your name" @bind="author" />
+    <br />
+    <textarea placeholder="Write a comment..." @bind="text"></textarea>
+    <br />
+    <button @onclick="AddComment">Post</button>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private ThreadPost? post;
+    private string author = "";
+    private string text = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        post = await Api.GetThread(Id);
+    }
+
+    private async Task AddComment()
+    {
+        if (string.IsNullOrWhiteSpace(author) || string.IsNullOrWhiteSpace(text))
+            return;
+
+        await Api.AddComment(Id, author, text);
+        post = await Api.GetThread(Id); // refresh comments
+        text = "";
+    }
+    private async Task VoteThread(bool up)
+{
+    await Api.VoteThread(Id, up);
+    post = await Api.GetThread(Id); // Opdater visningen
+}
+private async Task VoteMessage(int msgId, bool up)
+{
+    await Api.VoteMessage(msgId, up);
+    post = await Api.GetThread(Id); // Opdater visningen
+}
+
+
+}
